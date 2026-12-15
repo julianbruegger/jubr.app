@@ -39,7 +39,10 @@ def discover():
             print(f"crt.sh attempt {attempt + 1} failed: {e}", file=sys.stderr)
             time.sleep(10 * (attempt + 1))
     else:
-        sys.exit("crt.sh unreachable, leaving index.html unchanged")
+        # Don't fail the run over a crt.sh outage: the caller falls back to the
+        # projects already on the page and the next scheduled run catches up.
+        print("::warning::crt.sh unreachable, only refreshing projects already listed")
+        return None
 
     subs = set()
     for cert in certs:
@@ -85,6 +88,8 @@ def main():
     src = INDEX.read_text()
     old = current(src)
     found = discover()
+    if found is None:
+        found = set(old)  # discovery failed: keep every listed project
 
     # crt.sh sometimes returns incomplete results, so a project already on the
     # page is only dropped when it's missing from crt.sh AND not reachable.
